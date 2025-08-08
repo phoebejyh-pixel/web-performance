@@ -1,0 +1,41 @@
+with web_data_base as
+(select 
+url,
+visit_start_time,
+visitor_id, -- this is the anonymous_id
+utm_campaign,
+utm_medium,
+utm_source,
+channel_detail, -- this is the channel of the web visit
+channeL_aggregate,
+flg_cloud_signup,
+page_visit_id_key
+from
+datascience-222717.dwh_web.rpt_web_dashboard
+where
+visit_start_time>='2025-01-01'
+group by all)
+
+, anonymous_id_to_lead_mapping as 
+(
+select distinct anonymous_id, lead_or_contact_id
+from
+datascience-222717.dwh_web.lookup_sfdc_lead_to_segment
+)
+
+, lead_to_org_and_account_mapping as 
+(SELECT distinct lead_or_contact_id, account_id, org_id FROM `datascience-222717.dwh_inbound_funnel.signup_org_to_lead_mapping` )
+
+select
+date_trunc(visit_start_time, month) visit_month,
+url,
+count(distinct page_visit_id_key) page_visits, 
+count(distinct visitor_id) visitors,
+count (distinct case when flg_cloud_signup=1 then visitor_id end) influenced_cloud_signups --  influenced cloud signups by the unique visitor in the given time period
+from
+web_data_base a
+left join anonymous_id_to_lead_mapping b
+on a.visitor_id=b.anonymous_id
+left join lead_to_org_and_account_mapping c
+on b.lead_or_contact_id=c.lead_or_contact_id
+group by all
